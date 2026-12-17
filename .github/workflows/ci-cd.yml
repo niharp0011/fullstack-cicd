@@ -44,20 +44,35 @@ jobs:
 
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
         with:
           host: ${{ secrets.AWS_HOST }}
           username: ${{ secrets.AWS_USERNAME }}
           key: ${{ secrets.AWS_PRIVATE_KEY }}
+          envs: DOCKER_USERNAME,DOCKER_PASSWORD
           script: |
+            set -e
+            export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
+
+            # Agar Docker installed nahi hai toh install karo
+            if ! command -v docker >/dev/null 2>&1; then
+              echo "Docker not found. Installing..."
+              curl -fsSL https://get.docker.com | sh
+              sudo usermod -aG docker "$USER"
+            fi
+
             mkdir -p /home/ubuntu/app
             cd /home/ubuntu/app
 
-            docker login -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }}
+            # First run par group update turant apply nahi hota, isliye sudo use kar rahe hain
+            echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
 
-            docker pull ${{ secrets.DOCKER_USERNAME }}/frontend:latest
-            docker pull ${{ secrets.DOCKER_USERNAME }}/backend:latest
+            sudo docker pull "$DOCKER_USERNAME/frontend:latest"
+            sudo docker pull "$DOCKER_USERNAME/backend:latest"
 
-            docker compose down
-            docker compose up -d
+            sudo docker compose down
+            sudo docker compose up -d
 
-            docker image prune -f
+            sudo docker image prune -f
