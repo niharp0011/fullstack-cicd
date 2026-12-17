@@ -56,7 +56,6 @@ jobs:
             set -e
             export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
 
-            # Agar Docker installed nahi hai toh install karo
             if ! command -v docker >/dev/null 2>&1; then
               echo "Docker not found. Installing..."
               curl -fsSL https://get.docker.com | sh
@@ -66,11 +65,16 @@ jobs:
             mkdir -p /home/ubuntu/app
             cd /home/ubuntu/app
 
-            # First run par group update turant apply nahi hota, isliye sudo use kar rahe hain
-            echo "$DOCKER_PASSWORD" | sudo docker login -u "$DOCKER_USERNAME" --password-stdin
+            LOWER_USER="${DOCKER_USERNAME,,}"
 
-            sudo docker pull "$DOCKER_USERNAME/frontend:latest"
-            sudo docker pull "$DOCKER_USERNAME/backend:latest"
+            if [ -f docker-compose.yml ]; then
+              sed -i "s|YOUR_DOCKERHUB_USERNAME|$LOWER_USER|g" docker-compose.yml
+            fi
+
+            echo "$DOCKER_PASSWORD" | sudo docker login -u "$LOWER_USER" --password-stdin
+
+            sudo docker pull "$LOWER_USER/frontend:latest"
+            sudo docker pull "$LOWER_USER/backend:latest"
 
             sudo docker compose down
             sudo docker compose up -d
